@@ -2,6 +2,7 @@ import {
   agregarDashboard,
   contarNaoIdentificadas,
   POOL,
+  qualificadosDaEquipe,
   type SdrDashboardPayload,
   type TimeSdr,
 } from "@/lib/data/sdrDashboard";
@@ -264,10 +265,11 @@ export function agregarLideranca(
   });
 
   // --- Métricas da equipe (5.5): SEMPRE o mês inteiro, ignora a semana -----
-  // Soma os qualificados de TODOS os SDRs acompanhados (incl. o pool — a meta
-  // da equipe conta reuniões qualificadas do time inteiro de pré-venda).
+  // Até nov/2026: soma os qualificados (Ninja+ e bônus QC) de TODOS os SDRs
+  // acompanhados, incl. o pool. De dez/2026 em diante: a soma dos cards, sem o
+  // pool — o mesmo número do total do topo da aba SDR (qualificadosDaEquipe).
   const dashboardMes = agregarDashboard(payload, mes, time);
-  const qualificadosMes = dashboardMes.sdrs.reduce((a, s) => a + s.qualificados, 0);
+  const qualificadosMes = qualificadosDaEquipe(dashboardMes.sdrs, mes);
   const metasEquipe = time.equipe;
   const metasBatidasEquipe = metasEquipe ? metasEquipe.filter((m) => qualificadosMes >= m).length : 0;
   const metaAtualEquipe = metasEquipe ? (metasEquipe.find((m) => qualificadosMes < m) ?? metasEquipe[metasEquipe.length - 1]) : null;

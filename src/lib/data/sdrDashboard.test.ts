@@ -4,8 +4,12 @@ import {
   contarNaoIdentificadas,
   INICIO_REGRA_NINJA_QC,
   detalheDosQualificados,
+  INICIO_QUALIFICADOS_DO_CARD,
+  mesesDisponiveis,
   montarTime,
   POOL,
+  qualificadosDaEquipe,
+  qualificadosDaTabela,
   qualificadosDoCard,
   textoDasMetas,
   totalDosQualificados,
@@ -13,6 +17,8 @@ import {
   type SdrDashboardPayload,
 } from "./sdrDashboard";
 import { operadoresDoMes } from "@/lib/mock/operadores_sdr";
+import fs from "node:fs";
+import path from "node:path";
 
 // O time do mês como a rota de operadores manda (no modo demonstração).
 const timeDe = (mes: string) => montarTime(operadoresDoMes(mes));
@@ -253,5 +259,93 @@ describe("SDRs e metas da rota de operadores (backend 4197783)", () => {
     );
     expect(textoDasMetas(timeDe("2026-10"), "2026-10")).toMatch(/sem meta definida: Fátima Consuelo/);
     expect(textoDasMetas(timeDe("2026-06"), "2026-06")).toMatch(/antes de out\/2026, regra antiga/);
+  });
+});
+
+describe("Coluna \"Qualificados\" e equipe = número do card, de dez/2026 em diante (pedido de 07/12/2026)", () => {
+  it("vale a partir de dez/2026", () => {
+    expect(INICIO_QUALIFICADOS_DO_CARD).toBe("2026-12");
+  });
+
+  // Dezembro com Arthur e Fátima na regra padrão (Ninja fora, 3 QC = +1), como a rota pode mandar.
+  const base = operadoresDoMes("2026-12");
+  const timePadrao = montarTime({ ...base, operadores: base.operadores.map((o) => ({ ...o, regra_ninja_qc: false })) });
+  // Exemplo do backend: 12 QC, 20 Ninja e 9 Black → 13 (9 Black + ⌊12/3⌋).
+  const exemplo = (sdr: string) => [
+    linha(sdr, "2026-12-02", "QC", 12),
+    linha(sdr, "2026-12-03", "Ninja", 20),
+    linha(sdr, "2026-12-04", "Black", 9),
+  ];
+  const dezembro = agregarDashboard(
+    payload([
+      ...exemplo("Arthur"),
+      ...exemplo("Fatima Consuelo"),
+      linha("Glaucio", "2026-12-02", "Ninja", 6),
+      linha("Glaucio", "2026-12-03", "Black", 30),
+      linha("Delrue", "2026-12-03", "Prime", 4),
+      linha("Hana", "2026-12-02", "Black", 5), // o pool: fora da equipe em dezembro
+    ]),
+    "2026-12",
+    timePadrao,
+  );
+  const de = (id: string) => dezembro.sdrs.find((s) => s.sdr === id)!;
+
+  it("Arthur e Fátima na regra padrão: 12 QC, 20 Ninja e 9 Black dão 13 (antes, a coluna mostrava 33)", () => {
+    for (const id of ["arthur", "fatima"]) {
+      const m = de(id);
+      expect(m.metaDetalhe.regra).toBe("padrao");
+      expect(m.qualificados).toBe(33); // o número antigo da coluna: 20 + 9 + ⌊12/3⌋
+      expect(qualificadosDoCard(m)).toBe(13);
+      expect(qualificadosDaTabela(m, "2026-12")).toEqual({
+        valor: 13,
+        dica: "29 qualificados · 20 Ninja fora · 4 bônus QC",
+      });
+    }
+  });
+
+  it("em dez/2026, a coluna é igual ao card para cada SDR, com a mesma dica", () => {
+    for (const m of dezembro.sdrs.filter((s) => !s.pool)) {
+      expect(qualificadosDaTabela(m, "2026-12")).toEqual({ valor: qualificadosDoCard(m), dica: detalheDosQualificados(m) });
+    }
+    expect(qualificadosDaTabela(de("glaucio"), "2026-12")).toEqual({ valor: 30, dica: "36 qualificados · 6 Ninja fora · 0 bônus QC" });
+  });
+
+  it("em dez/2026, a equipe é a soma dos cards (sem o pool), igual ao total do topo da aba", () => {
+    const cards = dezembro.sdrs.filter((s) => !s.pool);
+    const somaDosCards = cards.reduce((a, m) => a + qualificadosDoCard(m), 0);
+    expect(qualificadosDaEquipe(dezembro.sdrs, "2026-12")).toBe(somaDosCards);
+    expect(qualificadosDaEquipe(dezembro.sdrs, "2026-12")).toBe(totalDosQualificados(cards).total);
+    expect(somaDosCards).toBe(13 + 13 + 30 + 4);
+    // Antes: Ninja+ e bônus QC de todos, com o pool (33 + 33 + 36 + 4 + 5).
+    expect(dezembro.sdrs.reduce((a, s) => a + s.qualificados, 0)).toBe(111);
+  });
+
+  it("até nov/2026, a coluna e a equipe saem idênticas às de hoje, em todos os meses do modo demonstração", () => {
+    const demo = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/lib/mock/sdr_dashboard.json"), "utf-8")) as SdrDashboardPayload;
+    const meses = mesesDisponiveis(demo).filter((m) => m < INICIO_QUALIFICADOS_DO_CARD);
+    expect(meses.length).toBeGreaterThan(0);
+    for (const mes of meses) {
+      const d = agregarDashboard(demo, mes, timeDe(mes));
+      for (const m of d.sdrs) expect(qualificadosDaTabela(m, mes)).toEqual({ valor: m.qualificados, dica: null });
+      expect(qualificadosDaEquipe(d.sdrs, mes)).toBe(d.sdrs.reduce((a, s) => a + s.qualificados, 0));
+    }
+  });
+
+  it("até nov/2026, o mesmo caso continua com o número antigo (Ninja dentro e o pool na equipe)", () => {
+    const nov = agregarDashboard(
+      payload([
+        ...exemplo("Fatima Consuelo").map((l) => ({ ...l, data_referencia: l.data_referencia.replace("2026-12", "2026-11") })),
+        linha("Glaucio", "2026-11-02", "Ninja", 6),
+        linha("Glaucio", "2026-11-03", "Black", 30),
+        linha("Hana", "2026-11-02", "Black", 5),
+      ]),
+      "2026-11",
+      timeDe("2026-11"),
+    );
+    const fatima = nov.sdrs.find((s) => s.sdr === "fatima")!;
+    const glaucio = nov.sdrs.find((s) => s.sdr === "glaucio")!;
+    expect(qualificadosDaTabela(fatima, "2026-11")).toEqual({ valor: 33, dica: null });
+    expect(qualificadosDaTabela(glaucio, "2026-11")).toEqual({ valor: 36, dica: null });
+    expect(qualificadosDaEquipe(nov.sdrs, "2026-11")).toBe(33 + 36 + 5);
   });
 });

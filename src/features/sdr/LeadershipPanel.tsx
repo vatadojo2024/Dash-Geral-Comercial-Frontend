@@ -15,6 +15,7 @@ import {
   mesesDisponiveis,
   mesPadrao,
   rotuloMes,
+  usaQualificadosDoCard,
   type SdrDashboardPayload,
 } from "@/lib/data/sdrDashboard";
 import { agregarLideranca, semanasDoMes, SEM_CLOSER } from "@/lib/sdr/lideranca";
@@ -298,7 +299,11 @@ export function LeadershipPanel({ payload }: { payload: SdrDashboardPayload }) {
       <Card>
         <CardHeader
           title="Métricas da equipe (mês)"
-          subtitle={`Reuniões qualificadas de toda a pré-venda em ${rotuloMes(mes)} — ignora o filtro de semana`}
+          subtitle={
+            usaQualificadosDoCard(mes)
+              ? `Soma dos cards dos SDRs em ${rotuloMes(mes)}, o mesmo total do topo da aba SDR — ignora o filtro de semana`
+              : `Reuniões qualificadas de toda a pré-venda em ${rotuloMes(mes)} — ignora o filtro de semana`
+          }
         />
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">

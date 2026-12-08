@@ -380,7 +380,7 @@ export function SdrView({ aba, recorte = "geral" }: { aba: AbaSdr; recorte?: Rec
           <InsightsPanel insights={insights} />
 
           {/* 6.4d — tabela detalhada */}
-          <PerformanceTable sdrs={sdrs} destaqueSdr={meuSdr} />
+          <PerformanceTable sdrs={sdrs} mes={mes} destaqueSdr={meuSdr} />
 
           {/* 6.4e — rodapé */}
           <p className="flex items-center gap-2 text-xs text-texto-sec/70">

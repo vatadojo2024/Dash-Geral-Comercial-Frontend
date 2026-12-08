@@ -1,4 +1,4 @@
-import { corDoGap, corDoNoShow, type SdrMetrics } from "@/lib/data/sdrDashboard";
+import { corDoGap, corDoNoShow, qualificadosDaTabela, type SdrMetrics } from "@/lib/data/sdrDashboard";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { cn } from "@/lib/utils/cn";
 
@@ -27,11 +27,35 @@ const COLUNAS = [
   "No-Show",
 ];
 
+// "Qualificados": de dez/2026 em diante, o número do card e a mesma dica dele
+// (ex.: "30 qualificados · 6 Ninja fora · 0 bônus QC"); antes, Ninja+ e bônus QC.
+function CelulaQualificados({ m, mes }: { m: SdrMetrics; mes: string }) {
+  const { valor, dica } = qualificadosDaTabela(m, mes);
+  return (
+    <td className="px-3 py-2 font-semibold tabular-nums text-texto">
+      {dica ? (
+        <span
+          className="cursor-help underline decoration-dotted decoration-texto-sec/60 underline-offset-4"
+          title={dica}
+          tabIndex={0}
+          aria-label={`${valor}: ${dica}`}
+        >
+          {valor}
+        </span>
+      ) : (
+        valor
+      )}
+    </td>
+  );
+}
+
 export function PerformanceTable({
   sdrs,
+  mes,
   destaqueSdr,
 }: {
   sdrs: SdrMetrics[];
+  mes: string;
   destaqueSdr: string | null;
 }) {
   return (
@@ -83,9 +107,7 @@ export function PerformanceTable({
                 <td className="px-3 py-2 tabular-nums text-texto-sec">{m.produtos.prime}</td>
                 <td className="px-3 py-2 tabular-nums text-texto-sec">{m.produtos.private}</td>
                 <td className="px-3 py-2 tabular-nums text-texto-sec">{m.bonusQC}</td>
-                <td className="px-3 py-2 font-semibold tabular-nums text-texto">
-                  {m.qualificados}
-                </td>
+                <CelulaQualificados m={m} mes={mes} />
                 <td
                   className="px-3 py-2 font-semibold tabular-nums text-texto"
                   title={

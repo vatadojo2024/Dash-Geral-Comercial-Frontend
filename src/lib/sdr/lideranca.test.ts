@@ -1,5 +1,14 @@
 import { operadoresDoMes } from "@/lib/mock/operadores_sdr";
-import { montarTime } from "@/lib/data/sdrDashboard";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  agregarDashboard,
+  INICIO_QUALIFICADOS_DO_CARD,
+  mesesDisponiveis,
+  montarTime,
+  qualificadosDoCard,
+  totalDosQualificados,
+} from "@/lib/data/sdrDashboard";
 import { describe, expect, it } from "vitest";
 import type { SdrDashboardPayload } from "@/lib/data/sdrDashboard";
 import {
@@ -154,5 +163,61 @@ describe("agregarLideranca", () => {
     expect(l.equipe.metaAtual).toBe(150);
     expect(l.equipe.metasBatidas).toBe(0);
     expect(l.equipe.progresso[0].faltam).toBe(150 - l.equipe.qualificadosMes);
+  });
+});
+
+describe("Métricas da equipe = soma dos cards, de dez/2026 em diante (pedido de 07/12/2026)", () => {
+  const HOJE = "2026-12-07";
+  // Dezembro com Arthur e Fátima na regra padrão (Ninja fora, 3 QC = +1).
+  const base = operadoresDoMes("2026-12");
+  const timePadrao = montarTime({ ...base, operadores: base.operadores.map((o) => ({ ...o, regra_ninja_qc: false })) });
+  const produto = (sdr: string, dia: string, nome: string, total: number) => ({ sdr, data_referencia: `2026-12-${dia}`, produto: nome, total });
+  // Exemplo do backend para Arthur e Fátima: 12 QC, 20 Ninja e 9 Black → 13 cada.
+  const exemplo = (sdr: string) => [produto(sdr, "02", "QC", 12), produto(sdr, "03", "Ninja", 20), produto(sdr, "04", "Black", 9)];
+  const dezembro: SdrDashboardPayload = {
+    ...payloadBase(),
+    por_produto: [
+      ...exemplo("Arthur"),
+      ...exemplo("Fatima Consuelo"),
+      produto("Glaucio", "02", "Ninja", 6),
+      produto("Glaucio", "03", "Black", 30),
+      produto("Delrue", "03", "Prime", 4),
+      produto("Hana", "02", "Black", 5), // o pool sai da equipe em dezembro
+    ],
+  };
+
+  it("em dez/2026, o total da equipe é a soma dos cards e o total do topo da aba SDR", () => {
+    const l = agregarLideranca(dezembro, "2026-12", null, HOJE, timePadrao);
+    const cards = agregarDashboard(dezembro, "2026-12", timePadrao).sdrs.filter((s) => !s.pool);
+    expect(l.equipe.qualificadosMes).toBe(cards.reduce((a, m) => a + qualificadosDoCard(m), 0));
+    expect(l.equipe.qualificadosMes).toBe(totalDosQualificados(cards).total);
+    expect(l.equipe.qualificadosMes).toBe(60); // Arthur 13 + Fátima 13 + Glaucio 30 + Guilherme 4 (antes: 111)
+    // A meta não muda; barras, "Faltam X" e a tabela-resumo seguem o número novo.
+    expect(l.equipe.metas).toEqual([150, 188, 225]);
+    expect([l.equipe.metaAtual, l.equipe.metasBatidas]).toEqual([150, 0]);
+    expect(l.equipe.progresso.map((p) => p.faltam)).toEqual([90, 128, 165]);
+    expect(l.equipe.progresso[0].pct).toBeCloseTo(60 / 150);
+  });
+
+  it("o filtro de semana não mexe no total da equipe de dezembro", () => {
+    expect(agregarLideranca(dezembro, "2026-12", 2, HOJE, timePadrao).equipe.qualificadosMes).toBe(60);
+  });
+
+  it("até nov/2026, o total da equipe sai idêntico ao de hoje (Ninja+ e bônus QC de todos, com o pool)", () => {
+    const demo = JSON.parse(fs.readFileSync(path.join(process.cwd(), "src/lib/mock/sdr_dashboard.json"), "utf-8")) as SdrDashboardPayload;
+    const meses = mesesDisponiveis(demo).filter((m) => m < INICIO_QUALIFICADOS_DO_CARD);
+    expect(meses.length).toBeGreaterThan(0);
+    for (const mes of meses) {
+      const hoje = agregarDashboard(demo, mes, timeDe(mes)).sdrs.reduce((a, s) => a + s.qualificados, 0);
+      expect(agregarLideranca(demo, mes, null, HOJE, timeDe(mes)).equipe.qualificadosMes).toBe(hoje);
+    }
+    // O mesmo caso em novembro: Fátima 33 + Glaucio 36 + Guilherme 4 + Hana 5.
+    const novembro: SdrDashboardPayload = {
+      ...dezembro,
+      por_produto: dezembro.por_produto
+        .filter((l) => l.sdr !== "Arthur")
+        .map((l) => ({ ...l, data_referencia: l.data_referencia.replace("2026-12", "2026-11") })),
+    };
+    expect(agregarLideranca(novembro, "2026-11", null, HOJE, timeDe("2026-11")).equipe.qualificadosMes).toBe(33 + 36 + 4 + 5);
   });
 });

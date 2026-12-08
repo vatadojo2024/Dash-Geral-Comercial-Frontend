@@ -19,7 +19,9 @@ import { SemPermissaoError } from "@/lib/auth/semPermissao";
 //     "Quebrando Código"); produto realmente novo CONTA.
 // Meses anteriores ao corte NÃO mudam: seguem a regra antiga (Ninja vale 1, QC
 // vale 1 a cada 3). O número de "qualificados" (bônus QC incluso) segue igual
-// em qualquer mês: é ele que alimenta a meta da EQUIPE e a comissão por reunião.
+// em qualquer mês: alimenta a comissão por reunião e, até nov/2026, a meta da
+// EQUIPE e a coluna "Qualificados" (de dez/2026 em diante, ver
+// INICIO_QUALIFICADOS_DO_CARD no fim do arquivo).
 // ---------------------------------------------------------------------------
 
 const LinhaSdrSchema = z.object({
@@ -547,4 +549,27 @@ export function totalDosQualificados(sdrs: MetricasDoCard[]): { total: number; d
     total,
     detalhe: `${soma("qualificados")} qualificados · ${soma("ninjaFora")} Ninja fora · ${soma("bonusQC")} bônus QC${qc}`,
   };
+}
+
+// --- Qualificados da tabela detalhada e da equipe (pedido de 07/12/2026) -----
+// A partir de dez/2026, a coluna "Qualificados" da tabela e as Métricas da
+// equipe (aba Liderança) usam o número do card (`qualificadosDoCard`), que segue
+// a regra de cada SDR no mês: na regra padrão, Ninja fora e cada 3 QC valem +1.
+// A equipe passa a ser a soma dos cards (sem o pool, como o total do topo da aba).
+// Até nov/2026 nada muda: Ninja+ e bônus QC (`qualificados`), com o pool na equipe.
+// Comissões e os demais usos de `qualificados` seguem como estão.
+export const INICIO_QUALIFICADOS_DO_CARD = "2026-12";
+
+export const usaQualificadosDoCard = (mes: string) => mes >= INICIO_QUALIFICADOS_DO_CARD;
+
+// O número da coluna "Qualificados" e a dica dele (a mesma do card; antes de dez/2026, sem dica).
+export function qualificadosDaTabela(m: MetricasDoCard, mes: string): { valor: number; dica: string | null } {
+  if (!usaQualificadosDoCard(mes)) return { valor: m.qualificados, dica: null };
+  return { valor: qualificadosDoCard(m), dica: detalheDosQualificados(m) };
+}
+
+// O realizado do mês para a meta da equipe. Recebe todos os SDRs do mês, com o pool.
+export function qualificadosDaEquipe(sdrs: MetricasDoCard[], mes: string): number {
+  if (!usaQualificadosDoCard(mes)) return sdrs.reduce((a, s) => a + s.qualificados, 0);
+  return totalDosQualificados(sdrs.filter((s) => !s.pool)).total;
 }
