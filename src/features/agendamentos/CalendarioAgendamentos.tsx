@@ -26,8 +26,10 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/States";
+import { etapaDoAgendamento } from "@/lib/agendamentos/etapaDaCall";
 import { cn } from "@/lib/utils/cn";
 import { AgendamentoCard } from "./AgendamentoCard";
+import { BarraDaEtapa, classeDeEsmaecer, LegendaDasEtapas } from "./etapa";
 import { IconeDoStatus } from "./partes";
 
 // ---------------------------------------------------------------------------
@@ -41,10 +43,13 @@ import { IconeDoStatus } from "./partes";
 
 const MAX_POR_DIA = 3;
 
+// Fundo pelo tempo: hoje mantém o destaque laranja; futura ficou neutra (era a
+// cor primária, vermelha, e se confundiria com o acento de No-show). A etapa
+// da Clint vem na barra da lateral e no rótulo, como no card da fila.
 const CHIP_STATUS: Record<StatusCall, string> = {
   hoje: "border-laranja/50 bg-laranja/15 text-texto",
   passada: "border-white/10 bg-white/5 text-texto-sec",
-  futura: "border-azul/40 bg-azul/15 text-texto",
+  futura: "border-white/15 bg-white/[0.07] text-texto",
 };
 
 function EventoChip({
@@ -59,6 +64,7 @@ function EventoChip({
   detalhado?: boolean;
 }) {
   const status = statusDaCall(ag, agora);
+  const etapa = etapaDoAgendamento(ag, agora);
   const nome = nomeDoLead(ag);
   const rotulo = rotuloDoStatus(ag, agora);
   const produto = produtoDoAgendamento(ag);
@@ -66,25 +72,34 @@ function EventoChip({
     <button
       type="button"
       onClick={() => onAbrir(ag.evento_id)}
-      title={`${ag.hora_br} · ${nome} · ${rotulo}`}
-      aria-label={`Primeira call de ${nome} às ${ag.hora_br}, ${rotulo}. Ver detalhes.`}
+      title={`${ag.hora_br} · ${nome} · ${etapa.rotulo} · ${rotulo}`}
+      aria-label={`Primeira call de ${nome} às ${ag.hora_br}, ${etapa.rotulo}, ${rotulo}. Ver detalhes.`}
+      data-evento={ag.evento_id}
+      data-etapa={etapa.status}
       className={cn(
-        "w-full rounded-md border px-1.5 py-1 text-left text-[11px] leading-tight transition-all hover:-translate-y-px hover:border-white/30",
+        "relative w-full overflow-hidden rounded-md border py-1 pl-2.5 pr-1.5 text-left text-[11px] leading-tight transition-all hover:-translate-y-px hover:border-white/30",
         CHIP_STATUS[status],
+        classeDeEsmaecer(etapa),
       )}
     >
+      <BarraDaEtapa etapa={etapa} largura="w-[3px]" />
       <span className="flex items-center gap-1">
         <IconeDoStatus status={status} className="h-3 w-3 shrink-0" />
         <span className="font-semibold tabular-nums">{ag.hora_br}</span>
         <span className="truncate">{nome}</span>
       </span>
-      {detalhado && (
-        <span className="mt-0.5 block truncate text-[10px] text-texto-sec">
-          {rotulo}
-          {produto && <> · {produto}</>}
-          {ag.closer_nome && <> · {ag.closer_nome}</>}
-        </span>
-      )}
+      {/* O rótulo da etapa sempre acompanha a cor; na semana vem o resto do detalhe. */}
+      <span className="mt-0.5 block truncate text-[10px] text-texto-sec">
+        <span className="font-medium text-texto">{etapa.rotulo}</span>
+        {detalhado && (
+          <>
+            {" "}
+            · {rotulo}
+            {produto && <> · {produto}</>}
+            {ag.closer_nome && <> · {ag.closer_nome}</>}
+          </>
+        )}
+      </span>
     </button>
   );
 }
@@ -168,12 +183,10 @@ export function CalendarioAgendamentos({
       </div>
 
       <CardContent className="space-y-3 pt-0">
+        <LegendaDasEtapas />
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-texto-sec">
           <span className="inline-flex items-center gap-1">
-            <IconeDoStatus status="hoje" className="h-3 w-3 text-laranja" /> Hoje
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <IconeDoStatus status="futura" className="h-3 w-3 text-azul-claro" /> Agendada
+            <IconeDoStatus status="hoje" className="h-3 w-3 text-laranja" /> Hoje (fundo laranja)
           </span>
           <span className="inline-flex items-center gap-1">
             <IconeDoStatus status="passada" className="h-3 w-3" /> Já passou

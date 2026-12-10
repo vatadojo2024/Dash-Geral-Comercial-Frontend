@@ -27,6 +27,7 @@ import {
 } from "@/lib/agendamentos/primeiraCall";
 import type { SessionUser } from "@/lib/api/contracts";
 import { fetchAgendamentosPrimeiraCall } from "@/lib/data/dataClient";
+import { etapaDoAgendamento, STATUS_DA_ETAPA, type StatusDaEtapa } from "@/lib/agendamentos/etapaDaCall";
 import { useSession } from "@/features/session/SessionProvider";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Alternador } from "@/components/ui/Alternador";
@@ -38,6 +39,7 @@ import { AgendamentoCard } from "./AgendamentoCard";
 import { CalendarioAgendamentos } from "./CalendarioAgendamentos";
 import { ConferenciaDashboard, useConferencia } from "./ConferenciaDashboard";
 import { DetalheAgendamento } from "./DetalheAgendamento";
+import { FiltroDeEtapa, LegendaDasEtapas } from "./etapa";
 
 // ---------------------------------------------------------------------------
 // Tela "Agendamentos — Primeira Call" (somente leitura). Duas visões pelo mesmo
@@ -84,6 +86,9 @@ export function AgendamentosView() {
   const diaParam = searchParams.get("dia");
   const ancora = diaParam && RE_DIA.test(diaParam) ? diaParam : hoje;
   const closerSel = searchParams.get("closer");
+  // Filtro opcional da fila pelo status da etapa (?etapa=); valor desconhecido = todos.
+  const etapaParam = searchParams.get("etapa");
+  const etapaSel = STATUS_DA_ETAPA.find((s) => s === etapaParam) ?? null;
 
   function setParams(mudancas: Record<string, string | null>) {
     const sp = new URLSearchParams(searchParams);
@@ -268,7 +273,14 @@ export function AgendamentosView() {
               />
             </Card>
               ) : (
-                <Fila itens={itensDaFila} agora={agora} hoje={hoje} onAbrir={setSelecionadoId} />
+                <Fila
+                  itens={itensDaFila}
+                  agora={agora}
+                  hoje={hoje}
+                  onAbrir={setSelecionadoId}
+                  filtro={etapaSel}
+                  onFiltro={(s) => setParams({ etapa: s })}
+                />
               )}
             </>
           )
@@ -315,24 +327,41 @@ function Carregando() {
 
 // Fila: próxima call no topo, separada por dia (Hoje, Amanhã, seg 29/09…).
 function Fila({
-  itens,
+  itens: todos,
   agora,
   hoje,
   onAbrir,
+  filtro,
+  onFiltro,
 }: {
   itens: AgendamentoPrimeiraCall[];
   agora: Date;
   hoje: string;
   onAbrir: (id: string) => void;
+  filtro: StatusDaEtapa | null;
+  onFiltro: (s: StatusDaEtapa | null) => void;
 }) {
+  // A etapa de cada item, pela MESMA função do card e do calendário.
+  const comEtapa = useMemo(() => todos.map((ag) => ({ ag, status: etapaDoAgendamento(ag, agora).status })), [todos, agora]);
+  const contagem = useMemo(() => {
+    const c: Partial<Record<StatusDaEtapa, number>> = {};
+    for (const x of comEtapa) c[x.status] = (c[x.status] ?? 0) + 1;
+    return c;
+  }, [comEtapa]);
+  const itens = useMemo(() => (filtro ? comEtapa.filter((x) => x.status === filtro).map((x) => x.ag) : todos), [comEtapa, filtro, todos]);
   const grupos = useMemo(() => agruparPorDia(itens), [itens]);
   const proxima = proximaCall(itens, agora);
   const deHoje = itens.filter((a) => a.dia === hoje).length;
 
   return (
     <>
+      <div className="ds-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <LegendaDasEtapas />
+        <FiltroDeEtapa valor={filtro} onChange={onFiltro} contagem={contagem} />
+      </div>
       <p className="text-xs text-texto-sec" role="status">
-        {itens.length} {itens.length === 1 ? "primeira call" : "primeiras calls"} na fila · {deHoje} hoje
+        {itens.length} {itens.length === 1 ? "primeira call" : "primeiras calls"} na fila
+        {filtro && <> (de {todos.length}, filtro ativo)</>} · {deHoje} hoje
         {proxima && (
           <>
             {" "}
@@ -340,6 +369,15 @@ function Fila({
           </>
         )}
       </p>
+      {filtro && itens.length === 0 && (
+        <Card>
+          <EmptyState
+            icon={CalendarX}
+            titulo="Nenhuma call com esse status na fila"
+            descricao="Troque o status no filtro ou escolha “Todos os status”."
+          />
+        </Card>
+      )}
       <div className="space-y-5">
         {grupos.map((g) => (
           <section key={g.dia} aria-label={`Calls de ${rotuloDoDia(g.dia, hoje)}`}>

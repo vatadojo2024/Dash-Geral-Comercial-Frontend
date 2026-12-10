@@ -11,14 +11,17 @@ import {
   statusDaCall,
   type AgendamentoPrimeiraCall,
 } from "@/lib/agendamentos/primeiraCall";
+import { etapaDoAgendamento } from "@/lib/agendamentos/etapaDaCall";
 import { cn } from "@/lib/utils/cn";
+import { BarraDaEtapa, classeDeEsmaecer, EtapaBadge } from "./etapa";
 import { AcoesDoAgendamento, StatusCallBadge } from "./partes";
 
 // Item da fila de primeiras calls — mesmo esqueleto do card da fila de leads
 // (LeadPriorityCard): .card-interactive, bloco à esquerda, conteúdo, seta. No
 // lugar do rank, a HORA da call. Clicar abre o detalhe (o mesmo do calendário).
 // Hoje = destaque do DS (borda/fundo laranja) + tag "Hoje"; passada = atenuada
-// + tag "Já passou".
+// + tag "Já passou". A etapa do lead na Clint vem como acento: barra na lateral
+// e badge com o rótulo (a mesma função do calendário, etapaDoAgendamento).
 export function AgendamentoCard({
   ag,
   agora,
@@ -31,6 +34,7 @@ export function AgendamentoCard({
   onAbrir: (eventoId: string) => void;
 }) {
   const status = statusDaCall(ag, agora);
+  const etapa = etapaDoAgendamento(ag, agora);
   const nome = nomeDoLead(ag);
   const produto = produtoDoAgendamento(ag);
   const urgencia = partesDaUrgencia(ag.urgencia);
@@ -48,13 +52,17 @@ export function AgendamentoCard({
           abrir();
         }
       }}
-      aria-label={`Ver detalhes da primeira call de ${nome}, ${rotuloDoDia(ag.dia, hoje)} às ${ag.hora_br}`}
+      aria-label={`Ver detalhes da primeira call de ${nome}, ${rotuloDoDia(ag.dia, hoje)} às ${ag.hora_br}, ${etapa.rotulo}`}
+      data-evento={ag.evento_id}
+      data-etapa={etapa.status}
       className={cn(
-        "card-interactive block cursor-pointer rounded-xl p-4",
+        "card-interactive relative block cursor-pointer overflow-hidden rounded-xl p-4 pl-5",
         status === "hoje" && "border-laranja/50 bg-laranja/10",
         status === "passada" && "opacity-70",
+        classeDeEsmaecer(etapa),
       )}
     >
+      <BarraDaEtapa etapa={etapa} />
       <div className="flex items-start gap-3">
         <div className="w-14 shrink-0 text-center">
           <p className={cn("text-lg font-semibold tabular-nums", status === "hoje" ? "text-laranja" : "text-texto")}>
@@ -74,7 +82,10 @@ export function AgendamentoCard({
                 {ag.sdr_nome && <> · SDR {ag.sdr_nome}</>}
               </p>
             </div>
-            <StatusCallBadge ag={ag} agora={agora} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <EtapaBadge etapa={etapa} />
+              <StatusCallBadge ag={ag} agora={agora} />
+            </div>
           </div>
 
           {(produto || ag.patrimonio || ag.renda) && (

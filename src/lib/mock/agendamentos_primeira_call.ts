@@ -11,6 +11,8 @@ import { CLOSERS_ATIVOS, SDRS } from "@/lib/mock/users";
 // Determinístico: os mesmos leads nos mesmos horários a cada carga. Cobre os
 // casos da spec: call de hoje que já passou e que ainda vai acontecer, item sem
 // link_crm/deal_id, link da sala como código do Meet e como URL, campos vazios.
+// As etapas cobrem todas as cores do card (10/12/2026): Tiago, de ontem, segue
+// em 1a_call_agendada (âmbar, "Sem atualização"), e Aline vem sem etapa.
 // `simular=invalido` acrescenta dois itens fora do contrato (descartados e
 // logados pelo adapter); `simular=vazio` devolve a fila vazia.
 // Os ids de closer são os das contas mock (marcio, giba, aurelio) — ou, no
@@ -32,21 +34,24 @@ type Semente = {
   urgencia: string | null;
   link: string | null;
   semClint?: boolean;
+  // Código da etapa atual (o mesmo do de-para do backend); padrão 1a_call_agendada.
+  // `null` = lead sem etapa ("Etapa não identificada" na tela).
+  etapa?: string | null;
 };
 
 const SEMENTES: Semente[] = [
-  { lead: "Renato Figueiredo", dia: -6, hora: "10:00", closer: 0, sdr: 0, produto: "prime", variante: "anual", patrimonio: "R$ 500 mil a R$ 1 milhão", renda: "R$ 20 mil a R$ 30 mil", urgencia: "8/10 - quer decidir antes da virada do ano", link: "abc-defg-hij" },
-  { lead: "Simone Aragão", dia: -3, hora: "15:30", closer: 1, sdr: 1, produto: "black", variante: "semestral", patrimonio: "R$ 100 mil a R$ 300 mil", renda: "R$ 10 mil a R$ 15 mil", urgencia: "6/10 - comparando com outra mentoria", link: "https://meet.google.com/klm-nopq-rst" },
+  { lead: "Renato Figueiredo", dia: -6, hora: "10:00", closer: 0, sdr: 0, produto: "prime", variante: "anual", patrimonio: "R$ 500 mil a R$ 1 milhão", renda: "R$ 20 mil a R$ 30 mil", urgencia: "8/10 - quer decidir antes da virada do ano", link: "abc-defg-hij", etapa: "em_atendimento" },
+  { lead: "Simone Aragão", dia: -3, hora: "15:30", closer: 1, sdr: 1, produto: "black", variante: "semestral", patrimonio: "R$ 100 mil a R$ 300 mil", renda: "R$ 10 mil a R$ 15 mil", urgencia: "6/10 - comparando com outra mentoria", link: "https://meet.google.com/klm-nopq-rst", etapa: "no_show_1a" },
   { lead: "Tiago Bernardes", dia: -1, hora: "11:00", closer: 2, sdr: 2, produto: "private", variante: null, patrimonio: "Acima de R$ 5 milhões", renda: "Acima de R$ 50 mil", urgencia: "9/10 - 52 anos, mora nos EUA, quer estruturar a carteira em dólar", link: "uvw-xyza-bcd" },
-  { lead: "Helena Couto", dia: 0, hora: "09:00", closer: 0, sdr: 0, produto: "prime", variante: "semestral", patrimonio: "R$ 1 milhão a R$ 3 milhões", renda: "R$ 30 mil a R$ 50 mil", urgencia: "9/10 - vendeu a empresa e está com o caixa parado", link: "vmf-tfvx-tbo" },
+  { lead: "Helena Couto", dia: 0, hora: "09:00", closer: 0, sdr: 0, produto: "prime", variante: "semestral", patrimonio: "R$ 1 milhão a R$ 3 milhões", renda: "R$ 30 mil a R$ 50 mil", urgencia: "9/10 - vendeu a empresa e está com o caixa parado", link: "vmf-tfvx-tbo", etapa: "no-show" },
   { lead: "Marcos Paulo Lima", dia: 0, hora: "14:00", closer: 1, sdr: 1, produto: "black", variante: "anual", patrimonio: "R$ 300 mil a R$ 500 mil", renda: "R$ 15 mil a R$ 20 mil", urgencia: "7/10 - já investe sozinho, quer método", link: "https://meet.google.com/efg-hijk-lmn", semClint: true },
   { lead: "Patrícia Vasconcelos", dia: 0, hora: "16:30", closer: 0, sdr: 2, produto: "ninja", variante: "semestral", patrimonio: "Até R$ 100 mil", renda: "R$ 5 mil a R$ 10 mil", urgencia: "5/10 - começando agora, orçamento apertado", link: "opq-rstu-vwx" },
   { lead: "Eduardo Sampaio", dia: 0, hora: "20:00", closer: 2, sdr: 0, produto: "prime", variante: "anual", patrimonio: "R$ 1 milhão a R$ 3 milhões", renda: "R$ 20 mil a R$ 30 mil", urgencia: "8/10 - herança recente, medo de errar", link: "yza-bcde-fgh" },
-  { lead: "Larissa Monteiro", dia: 1, hora: "10:30", closer: 0, sdr: 1, produto: "black", variante: "semestral", patrimonio: "R$ 100 mil a R$ 300 mil", renda: "R$ 10 mil a R$ 15 mil", urgencia: null, link: "ijk-lmno-pqr" },
-  { lead: "Fábio Antunes", dia: 1, hora: "17:00", closer: 1, sdr: 2, produto: null, variante: null, patrimonio: null, renda: null, urgencia: "sem nota - pediu para falar só depois das 17h", link: null, semClint: true },
+  { lead: "Larissa Monteiro", dia: 1, hora: "10:30", closer: 0, sdr: 1, produto: "black", variante: "semestral", patrimonio: "R$ 100 mil a R$ 300 mil", renda: "R$ 10 mil a R$ 15 mil", urgencia: null, link: "ijk-lmno-pqr", etapa: "2a_call_agendada" },
+  { lead: "Fábio Antunes", dia: 1, hora: "17:00", closer: 1, sdr: 2, produto: null, variante: null, patrimonio: null, renda: null, urgencia: "sem nota - pediu para falar só depois das 17h", link: null, semClint: true, etapa: "blacklist" },
   { lead: "Cristina Nóbrega", dia: 2, hora: "11:00", closer: 2, sdr: 0, produto: "private", variante: null, patrimonio: "Acima de R$ 5 milhões", renda: "Acima de R$ 50 mil", urgencia: "10/10 - precisa realocar antes de uma venda de imóvel no dia 15", link: "stu-vwxy-zab" },
-  { lead: "Vinícius Tavares", dia: 3, hora: "15:00", closer: 0, sdr: 1, produto: "prime", variante: "semestral", patrimonio: "R$ 500 mil a R$ 1 milhão", renda: "R$ 20 mil a R$ 30 mil", urgencia: "6/10 - esposa participa da decisão", link: "cde-fghi-jkl" },
-  { lead: "Aline Pedrosa", dia: 5, hora: "09:30", closer: 1, sdr: 2, produto: "ninja", variante: "anual", patrimonio: "Até R$ 100 mil", renda: "R$ 5 mil a R$ 10 mil", urgencia: "4/10 - curiosa, ainda sem dor clara", link: "mno-pqrs-tuv" },
+  { lead: "Vinícius Tavares", dia: 3, hora: "15:00", closer: 0, sdr: 1, produto: "prime", variante: "semestral", patrimonio: "R$ 500 mil a R$ 1 milhão", renda: "R$ 20 mil a R$ 30 mil", urgencia: "6/10 - esposa participa da decisão", link: "cde-fghi-jkl", etapa: "fup_infinito_perdido" },
+  { lead: "Aline Pedrosa", dia: 5, hora: "09:30", closer: 1, sdr: 2, produto: "ninja", variante: "anual", patrimonio: "Até R$ 100 mil", renda: "R$ 5 mil a R$ 10 mil", urgencia: "4/10 - curiosa, ainda sem dor clara", link: "mno-pqrs-tuv", etapa: null },
   { lead: "Rogério Bastos", dia: 8, hora: "14:30", closer: 2, sdr: 0, produto: "black", variante: "anual", patrimonio: "R$ 300 mil a R$ 500 mil", renda: "R$ 15 mil a R$ 20 mil", urgencia: "7/10 - quer sair da renda fixa", link: "wxy-zabc-def" },
   { lead: "Débora Lacerda", dia: 12, hora: "16:00", closer: 0, sdr: 1, produto: "prime", variante: "anual", patrimonio: "R$ 1 milhão a R$ 3 milhões", renda: "R$ 30 mil a R$ 50 mil", urgencia: "8/10 - médica, pouco tempo, quer delegar o método", link: "ghi-jklm-nop" },
   { lead: "Otávio Mendonça", dia: 20, hora: "10:00", closer: 1, sdr: 2, produto: "black", variante: "semestral", patrimonio: "R$ 100 mil a R$ 300 mil", renda: "R$ 10 mil a R$ 15 mil", urgencia: "5/10 - viagem no meio, remarcou duas vezes", link: "qrs-tuvw-xyz" },
@@ -90,7 +95,7 @@ function item(s: Semente, i: number, hoje: string, closers: readonly CloserDoMoc
     produto_indicado: s.produto,
     produto_variante: s.variante,
     link_crm: s.semClint ? null : `https://app.clint.digital/deal/deal-pc-${seq}`,
-    etapa_atual: "Primeira Call Agendada",
+    etapa_atual: s.etapa === undefined ? "1a_call_agendada" : s.etapa,
     agendado_em: `${somarDias(dia, -2)}T13:${String(10 + (i % 40)).padStart(2, "0")}:00-03:00`,
   };
 }
