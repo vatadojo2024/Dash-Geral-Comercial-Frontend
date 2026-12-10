@@ -29,6 +29,8 @@ import {
   rotuloDoAlerta,
   ROTULO_CONFIANCA,
   SEM_DECISOES,
+  CONFIRMAR_DESCARTE,
+  temDecisaoMarcada,
   resumoNaTela,
   ROTULO_SITUACAO_ANALISE,
   situacaoDe,
@@ -433,6 +435,7 @@ function Revisao({
       onFechar={onFechar}
       onEnviar={() => void aplicar()}
       largura="max-w-3xl"
+      confirmarAoFechar={temDecisaoMarcada(d) ? CONFIRMAR_DESCARTE : null}
       rodape={
         <>
           <Button type="button" variant="ghost" onClick={onFechar}>
@@ -445,84 +448,86 @@ function Revisao({
         </>
       }
     >
-      {(p.aviso || (p.qualidade && p.qualidade !== "boa")) && (
-        <Faixa tom="aviso" titulo={`Transcrição ${p.qualidade ? `com qualidade ${p.qualidade}` : "com aviso"}`}>
-          {p.aviso}
-        </Faixa>
-      )}
-      {p.alertas.length > 0 && (
-        <section aria-label="Alertas" className="space-y-2">
-          {p.alertas.map((a, i) => (
-            <Faixa key={i} tom="alerta" titulo={rotuloDoAlerta(a.tipo)}>
-              {a.descricao}
-              {a.evidencia && <Trechos evidencias={[a.evidencia]} />}
-            </Faixa>
-          ))}
-        </section>
-      )}
-      {p.resumo && (
-        <Secao titulo="Resumo">
-          <p className="text-sm leading-relaxed text-texto">{p.resumo}</p>
-        </Secao>
-      )}
-      {p.highlights.length > 0 && (
-        <Secao titulo="Destaques">
-          <Lista itens={p.highlights} />
-        </Secao>
-      )}
-      <Secao titulo="Pilares">
-        <div className="space-y-3">
-          {pilaresDaProposta(p).map((x) => (
-            <CartaoPilar key={x.pilar} pilar={x} escolha={d.pilares[x.pilar]} onEscolher={(e) => escolherPilar(x.pilar, e)} />
-          ))}
-        </div>
-      </Secao>
-      {p.checkpoints.length > 0 && (
-        <Secao titulo="Checkpoints sugeridos">
-          <div className="space-y-2">
-            {checkpointsParaDecidir(p).map((c) => (
-              <CartaoCheckpoint key={c.id} c={c} nome={nomeDoCheckpoint(c.id)} escolha={d.checkpoints[c.id]} onEscolher={(v) => escolherCheckpoint(c.id, v)} />
+      <div className="space-y-6">
+        {(p.aviso || (p.qualidade && p.qualidade !== "boa")) && (
+          <Faixa tom="aviso" titulo={`Transcrição ${p.qualidade ? `com qualidade ${p.qualidade}` : "com aviso"}`}>
+            {p.aviso}
+          </Faixa>
+        )}
+        {p.alertas.length > 0 && (
+          <section aria-label="Alertas" className="space-y-2">
+            {p.alertas.map((a, i) => (
+              <Faixa key={i} tom="alerta" titulo={rotuloDoAlerta(a.tipo)}>
+                {a.descricao}
+                {a.evidencia && <Trechos evidencias={[a.evidencia]} />}
+              </Faixa>
             ))}
-            {checkpointsInformativos(p).map((c) => (
-              <div key={c.id} className="rounded-xl border border-white/10 px-3 py-2 text-sm">
-                <span className="font-medium text-texto">{nomeDoCheckpoint(c.id)}</span>
-                <span className="text-texto-sec"> · {rotuloDaSituacao(c.situacao)}</span>
-                {c.justificativa && <p className="mt-0.5 text-xs text-texto-sec">{c.justificativa}</p>}
-              </div>
+          </section>
+        )}
+        {p.resumo && (
+          <Secao titulo="Resumo">
+            <p className="text-sm leading-relaxed text-texto">{p.resumo}</p>
+          </Secao>
+        )}
+        {p.highlights.length > 0 && (
+          <Secao titulo="Destaques">
+            <Lista itens={p.highlights} />
+          </Secao>
+        )}
+        <Secao titulo="Pilares">
+          <div className="space-y-3">
+            {pilaresDaProposta(p).map((x) => (
+              <CartaoPilar key={x.pilar} pilar={x} escolha={d.pilares[x.pilar]} onEscolher={(e) => escolherPilar(x.pilar, e)} />
             ))}
           </div>
         </Secao>
-      )}
-      {p.reforcar.length > 0 && (
-        <Secao titulo="Pontos a reforçar na próxima aula">
-          <Lista itens={p.reforcar} />
-        </Secao>
-      )}
-      {descartes.length > 0 && (
-        <p className="text-[11px] text-texto-sec" role="note">
-          {descartes.length} {descartes.length === 1 ? "item foi descartado" : "itens foram descartados"} pela checagem do servidor:{" "}
-          {descartes.join("; ")}.
-        </p>
-      )}
-      {algo ? (
-        <div className="space-y-1">
-          <label htmlFor={`motivo-${analise.id}`} className="text-xs font-medium text-texto-sec">
-            Observação para o histórico (opcional)
-          </label>
-          <input id={`motivo-${analise.id}`} value={motivo} onChange={(e) => setMotivo(e.target.value)} className={CAMPO} />
-        </div>
-      ) : (
-        <p className="text-sm text-texto-sec">Nada a aplicar: a IA não sugeriu nota nem checkpoint cumprido nesta aula.</p>
-      )}
-      <ErroDoEnvio texto={erro} />
+        {p.checkpoints.length > 0 && (
+          <Secao titulo="Checkpoints sugeridos">
+            <div className="space-y-3">
+              {checkpointsParaDecidir(p).map((c) => (
+                <CartaoCheckpoint key={c.id} c={c} nome={nomeDoCheckpoint(c.id)} escolha={d.checkpoints[c.id]} onEscolher={(v) => escolherCheckpoint(c.id, v)} />
+              ))}
+              {checkpointsInformativos(p).map((c) => (
+                <div key={c.id} className="rounded-xl border border-white/10 px-3 py-2.5 text-sm">
+                  <span className="font-medium text-texto">{nomeDoCheckpoint(c.id)}</span>
+                  <span className="text-texto-sec"> · {rotuloDaSituacao(c.situacao)}</span>
+                  {c.justificativa && <p className="mt-1 text-sm leading-relaxed text-texto-sec">{c.justificativa}</p>}
+                </div>
+              ))}
+            </div>
+          </Secao>
+        )}
+        {p.reforcar.length > 0 && (
+          <Secao titulo="Pontos a reforçar na próxima aula">
+            <Lista itens={p.reforcar} />
+          </Secao>
+        )}
+        {descartes.length > 0 && (
+          <p className="text-xs leading-relaxed text-texto-sec" role="note">
+            {descartes.length} {descartes.length === 1 ? "item foi descartado" : "itens foram descartados"} pela checagem do servidor:{" "}
+            {descartes.join("; ")}.
+          </p>
+        )}
+        {algo ? (
+          <div className="space-y-1">
+            <label htmlFor={`motivo-${analise.id}`} className="text-xs font-medium text-texto-sec">
+              Observação para o histórico (opcional)
+            </label>
+            <input id={`motivo-${analise.id}`} value={motivo} onChange={(e) => setMotivo(e.target.value)} className={CAMPO} />
+          </div>
+        ) : (
+          <p className="text-sm text-texto-sec">Nada a aplicar: a IA não sugeriu nota nem checkpoint cumprido nesta aula.</p>
+        )}
+        <ErroDoEnvio texto={erro} />
+      </div>
     </Dialogo>
   );
 }
 
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
-    <section className="space-y-1.5">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-texto-sec">{titulo}</h3>
+    <section className="space-y-2.5">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-texto-sec">{titulo}</h3>
       {children}
     </section>
   );
@@ -530,7 +535,7 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 function Lista({ itens }: { itens: string[] }) {
   return (
-    <ul className="list-disc space-y-1 pl-5 text-sm text-texto">
+    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-texto">
       {itens.map((t, i) => (
         <li key={i}>{t}</li>
       ))}
@@ -542,7 +547,7 @@ function Faixa({ tom, titulo, children }: { tom: "aviso" | "alerta"; titulo: str
   return (
     <div
       className={cn(
-        "rounded-xl border px-3 py-2 text-sm",
+        "rounded-xl border px-3 py-2.5 text-sm leading-relaxed",
         tom === "alerta" ? "border-erro-forte/40 bg-erro-forte/10" : "border-amarelo/40 bg-amarelo/10",
       )}
       role={tom === "alerta" ? "alert" : "note"}
@@ -551,7 +556,7 @@ function Faixa({ tom, titulo, children }: { tom: "aviso" | "alerta"; titulo: str
         <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
         {titulo}
       </p>
-      {children && <div className="mt-0.5 text-texto">{children}</div>}
+      {children && <div className="mt-1 text-texto">{children}</div>}
     </div>
   );
 }
@@ -559,9 +564,9 @@ function Faixa({ tom, titulo, children }: { tom: "aviso" | "alerta"; titulo: str
 function Trechos({ evidencias }: { evidencias: Evidencia[] }) {
   if (!evidencias.length) return null;
   return (
-    <ul className="mt-1.5 space-y-1">
+    <ul className="mt-2 space-y-1.5">
       {evidencias.map((e, i) => (
-        <li key={i} className="text-xs text-texto-sec">
+        <li key={i} className="text-xs leading-relaxed text-texto-sec">
           {e.momento && <span className="mr-1.5 font-mono tabular-nums text-azul-claro">{e.momento}</span>}
           <q className="italic">{e.trecho}</q>
         </li>
@@ -586,7 +591,7 @@ function CartaoPilar({
   const semEvidencia = x.notaSugerida == null;
   const notaInvalida = escolha?.decisao === "editar" && notaValida(escolha.nota) == null;
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3" data-pilar={x.pilar}>
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4" data-pilar={x.pilar}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium text-texto">{rotulo}</p>
         <p className="flex items-center gap-1.5 text-sm tabular-nums">
@@ -608,14 +613,14 @@ function CartaoPilar({
             {x.faixa && x.confianca && " · "}
             {x.confianca && <>Confiança {ROTULO_CONFIANCA[x.confianca].toLowerCase()}</>}
           </p>
-          {x.justificativa && <p className="mt-1.5 text-sm text-texto">{x.justificativa}</p>}
+          {x.justificativa && <p className="mt-2 text-sm leading-relaxed text-texto">{x.justificativa}</p>}
           <Trechos evidencias={x.evidencias} />
           {x.avisos.map((a, i) => (
-            <p key={i} className="mt-1 text-[11px] text-amarelo">
+            <p key={i} className="mt-1 text-xs text-amarelo">
               {a}
             </p>
           ))}
-          <div className="mt-2 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Decisão sobre ${rotulo}`}>
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Decisão sobre ${rotulo}`}>
             <Escolha marcada={escolha?.decisao === "aprovar"} onClick={() => onEscolher({ decisao: "aprovar" })} icone={<Check className="h-3.5 w-3.5" />}>
               Aprovar {x.notaSugerida}
             </Escolha>
@@ -645,7 +650,7 @@ function CartaoPilar({
               </span>
             )}
           </div>
-          {notaInvalida && <p className="mt-1 text-[11px] text-erro">Informe a nota: um número inteiro de 0 a 100.</p>}
+          {notaInvalida && <p className="mt-1 text-xs text-erro">Informe a nota: um número inteiro de 0 a 100.</p>}
         </>
       )}
     </div>
@@ -664,14 +669,14 @@ function CartaoCheckpoint({
   onEscolher: (v: "aprovar" | "rejeitar") => void;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <p className="text-sm">
         <span className="font-medium text-texto">{nome}</span>
         <span className="text-texto-sec"> · {rotuloDaSituacao(c.situacao)}</span>
       </p>
-      {c.justificativa && <p className="mt-1 text-sm text-texto">{c.justificativa}</p>}
+      {c.justificativa && <p className="mt-1.5 text-sm leading-relaxed text-texto">{c.justificativa}</p>}
       <Trechos evidencias={c.evidencias} />
-      <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label={`Decisão sobre ${nome}`}>
+      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={`Decisão sobre ${nome}`}>
         <Escolha marcada={escolha === "aprovar"} onClick={() => onEscolher("aprovar")} icone={<Check className="h-3.5 w-3.5" />}>
           Aprovar (marca como realizado)
         </Escolha>
@@ -691,7 +696,7 @@ function Escolha({ marcada, onClick, icone, children }: { marcada: boolean; onCl
       aria-checked={marcada}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
         marcada ? "border-azul/60 bg-azul/20 text-texto" : "border-white/10 text-texto-sec hover:border-white/25 hover:text-texto",
       )}
     >

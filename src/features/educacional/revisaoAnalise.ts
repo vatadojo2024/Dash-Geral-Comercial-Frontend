@@ -27,6 +27,11 @@ export type Decisoes = {
 };
 export const SEM_DECISOES: Decisoes = { pilares: {}, checkpoints: {} };
 
+// Alguma decisão marcada e ainda não aplicada: fechar por Esc ou clique fora pede confirmação.
+export const temDecisaoMarcada = (d: Decisoes) =>
+  Object.values(d.pilares).some(Boolean) || Object.values(d.checkpoints).some(Boolean);
+export const CONFIRMAR_DESCARTE = "Você marcou decisões que ainda não foram aplicadas. Fechar e descartar essas decisões?";
+
 export const ROTULO_CONFIANCA = { alta: "Alta", media: "Média", baixa: "Baixa" } as const;
 export const ROTULO_QUALIDADE = { boa: "boa", parcial: "parcial", insuficiente: "insuficiente" } as const;
 const ROTULO_SITUACAO: Record<string, string> = {

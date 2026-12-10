@@ -12,6 +12,7 @@ import {
   resumoNaTela,
   ROTULO_SITUACAO_ANALISE,
   SEM_DECISOES,
+  temDecisaoMarcada,
   podeRefazer,
   quemEQuando,
   rotuloDaAulaDaAnalise,
@@ -140,5 +141,14 @@ describe("revisão da análise", () => {
     expect(mensagemDoEnvio(new EducacionalError("x", 400, { error: "validacao", mensagem: "A transcrição tem 10 caracteres, e o mínimo é 200." }))).toBe(
       "A transcrição tem 10 caracteres, e o mínimo é 200.",
     );
+  });
+});
+
+describe("fechar o modal da revisão por Esc ou clique fora (10/12/2026)", () => {
+  it("sem decisão marcada fecha direto; com qualquer pilar ou checkpoint marcado, pede confirmação", () => {
+    expect(temDecisaoMarcada(SEM_DECISOES)).toBe(false);
+    expect(temDecisaoMarcada({ pilares: { entendeu: { decisao: "rejeitar" } }, checkpoints: {} })).toBe(true);
+    expect(temDecisaoMarcada({ pilares: {}, checkpoints: { "cp-1": "aprovar" } })).toBe(true);
+    expect(temDecisaoMarcada({ pilares: { aplicou: undefined }, checkpoints: {} })).toBe(false);
   });
 });
